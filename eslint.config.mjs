@@ -8,14 +8,10 @@ nextEnv.loadEnvConfig(process.cwd());
 
 /**
  * Schema for `@graphql-eslint` — the same remote schema codegen reads (see `.graphqlrc.ts`).
- * Required: without it the deprecation rule would silently pass. Set it in `.env.local`
- * (CI sets it in `.github/workflows/lint.yml`).
+ * Optional for the KNB API-backed storefront. Set it only when linting retained
+ * Saleor GraphQL documents; the KNB shopping routes do not need a Saleor schema.
  */
 const saleorSchemaUrl = process.env.NEXT_PUBLIC_SALEOR_API_URL;
-
-if (!saleorSchemaUrl) {
-	throw new Error("NEXT_PUBLIC_SALEOR_API_URL is required to lint GraphQL documents. Set it in .env.local.");
-}
 
 const graphqlConfigBlock = {
 	files: ["src/**/*.graphql"],
@@ -124,7 +120,7 @@ const config = [
 			],
 		},
 	},
-	graphqlConfigBlock,
+	...(saleorSchemaUrl ? [graphqlConfigBlock] : []),
 	{
 		files: ["src/**/*.{ts,tsx}"],
 		plugins: { paper: paperDataLayer },

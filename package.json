@@ -1,5 +1,5 @@
 {
-	"name": "saleor-storefront",
+	"name": "knb-market-storefront",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -11,9 +11,6 @@
 		"build": "next build",
 		"build:check": "node scripts/check-route-symbols.mjs",
 		"start": "next start",
-		"predev": "pnpm run generate:all",
-		"prebuild": "pnpm run generate:all",
-		"pretypecheck": "pnpm run generate:all",
 		"lint": "eslint",
 		"lint:fix": "eslint --fix",
 		"lint:design-tokens": "node scripts/check-design-tokens.mjs",

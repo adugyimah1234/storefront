@@ -1,63 +1,58 @@
-import { type ReactNode, Suspense } from "react";
-import { Footer } from "@/ui/components/footer";
-import { BrowseHeaderFrame } from "./browse-header-frame";
-import { type BrowseRouteParams } from "./browse-chrome-slots";
+import { type ReactNode } from "react";
+import Link from "next/link";
+import { brandConfig } from "@/config/brand";
+import { buildStorefrontPath } from "@/lib/storefront-path";
 
-function FooterSkeleton() {
-	return (
-		<footer className="animate-skeleton-delayed bg-foreground text-background opacity-0">
-			<div className="container-content pb-24 pt-12 sm:pb-12 lg:py-16">
-				<div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:gap-12">
-					<div className="col-span-2 md:col-span-1">
-						<div className="mb-4 h-7 w-24 animate-pulse rounded bg-background/20" />
-						<div className="mt-4 space-y-2">
-							<div className="h-4 w-full max-w-xs animate-pulse rounded bg-background/20" />
-							<div className="h-4 w-3/4 max-w-xs animate-pulse rounded bg-background/20" />
-						</div>
-					</div>
-					{[1, 2, 3].map((i) => (
-						<div key={i} className="hidden md:block">
-							<div className="mb-4 h-4 w-20 animate-pulse rounded bg-background/20" />
-							<div className="space-y-3">
-								{[1, 2, 3, 4].map((j) => (
-									<div key={j} className="h-4 w-24 animate-pulse rounded bg-background/20" />
-								))}
-							</div>
-						</div>
-					))}
-				</div>
-				<div className="mt-12 flex items-center justify-between border-t border-inverse pt-8">
-					<div className="h-3 w-32 animate-pulse rounded bg-background/20" />
-					<div className="flex gap-6">
-						<div className="h-3 w-20 animate-pulse rounded bg-background/20" />
-						<div className="h-3 w-24 animate-pulse rounded bg-background/20" />
-					</div>
-				</div>
-			</div>
-		</footer>
-	);
-}
+type BrowseRouteParams = Promise<{ locale: string; channel: string }>;
 
-async function FooterSlot({ params }: { params: BrowseRouteParams }) {
+export async function MainChrome({ params, children }: { params: BrowseRouteParams; children: ReactNode }) {
 	const { locale, channel } = await params;
-	return <Footer locale={locale} channel={channel} />;
-}
+	const homePath = buildStorefrontPath(locale, channel);
+	const productsPath = buildStorefrontPath(locale, channel, "/products");
+	const cartPath = buildStorefrontPath(locale, channel, "/cart");
 
-/**
- * Sync browse chrome below the announcement bar — header and footer each stream in
- * their own Suspense boundary; `<main>` is never gated on cached copy fetches.
- * Announcement + scroll restore live in `(main)/layout.tsx` outside client providers.
- */
-export function MainChrome({ params, children }: { params: BrowseRouteParams; children: ReactNode }) {
 	return (
-		<>
-			<BrowseHeaderFrame params={params} />
-			<div className="flex min-h-[calc(100dvh-var(--chrome-offset))] flex-col">
-				<main className="flex-1">{children}</main>
-				<Suspense fallback={<FooterSkeleton />}>
-					<FooterSlot params={params} />
-				</Suspense>
-			</div>
-		</>
+		<div className="flex min-h-screen flex-col">
+			<header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+				<div className="container-content flex min-h-16 flex-wrap items-center justify-between gap-4 py-3">
+					<Link href={homePath} className="shrink-0 text-lg font-bold tracking-tight text-foreground">
+						{brandConfig.siteName}
+					</Link>
+					<nav aria-label="Main navigation" className="flex items-center gap-5 text-sm">
+						<Link
+							href={productsPath}
+							className="text-muted-foreground transition-colors hover:text-foreground"
+						>
+							Shop
+						</Link>
+						<Link
+							href={cartPath}
+							className="font-medium text-foreground transition-colors hover:text-muted-foreground"
+						>
+							Cart
+						</Link>
+					</nav>
+					<form action={productsPath} role="search" className="order-3 w-full md:order-none md:w-auto">
+						<label htmlFor="store-search" className="sr-only">
+							Search products
+						</label>
+						<input
+							id="store-search"
+							type="search"
+							name="q"
+							placeholder="Search provisions"
+							className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none transition focus-visible:ring-2 focus-visible:ring-ring md:w-64"
+						/>
+					</form>
+				</div>
+			</header>
+			<main className="flex-1">{children}</main>
+			<footer className="border-t border-border bg-secondary">
+				<div className="container-content flex flex-col gap-3 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+					<p className="font-medium text-foreground">{brandConfig.siteName}</p>
+					<p>{brandConfig.tagline}</p>
+				</div>
+			</footer>
+		</div>
 	);
 }

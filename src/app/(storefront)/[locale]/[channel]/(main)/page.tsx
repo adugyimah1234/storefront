@@ -1,226 +1,123 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
 import { brandConfig } from "@/config/brand";
-import { resolveLocaleFromSlug } from "@/config/locale";
-import { getFeaturedProducts } from "@/lib/catalog/get-featured-products";
-import { resolveChannelCurrency } from "@/lib/channels/resolve-channel-currency";
-import { buildPolicyLabelValues } from "@/lib/content";
-import { formatContentLabel } from "@/lib/content/format-label";
-import { getStorefrontContent } from "@/lib/content/server";
-import { buildSaleorSrcSet } from "@/lib/images";
-import { pickTranslatedSlug } from "@/lib/saleor-translations";
-import { PaperSignEditorialPlaceholder } from "@/ui/components/shared/paper-sign";
-import { CategoryTileGrid, type CategoryTile } from "@/ui/sections/category-tile-grid/category-tile-grid";
-import { EditorialHero } from "@/ui/sections/editorial-hero/editorial-hero";
-import { FeaturedCollectionSection } from "@/ui/sections/featured-collection-section/featured-collection-section";
-import { ImageWithText } from "@/ui/sections/image-with-text/image-with-text";
-import { MediaHero } from "@/ui/sections/media-hero/media-hero";
-import { MulticolumnSection } from "@/ui/sections/multicolumn-section/multicolumn-section";
-import { RichTextBlock } from "@/ui/sections/rich-text-block/rich-text-block";
+import { getProducts } from "@/lib/knb-api";
+import { buildStorefrontPath } from "@/lib/storefront-path";
+import { KnbProductCard } from "@/ui/components/knb-store/product-card";
 
 export const metadata = {
 	description: brandConfig.description,
 };
 
-// Prefetch: default (auto). With global `partialPrefetching`, viewport links already get the
-// homepage App Shell. No link uses `prefetch={true}` to "/".
-
-type FeaturedProduct = Awaited<ReturnType<typeof getFeaturedProducts>>[number];
 type HomeParams = Promise<{ locale: string; channel: string }>;
 
-/** Aliased rungs must stay in sync with CATALOG_CARD_RUNGS in src/lib/images.ts. */
-function productThumbnailSrcSet(product: FeaturedProduct) {
-	return buildSaleorSrcSet([
-		{ width: 256, url: product.thumbnail256?.url },
-		{ width: 512, url: product.thumbnail512?.url },
-		{ width: 1024, url: product.thumbnail?.url },
-	]);
-}
-
-function categoryBackgroundSrcSet(category: NonNullable<FeaturedProduct["category"]>) {
-	return buildSaleorSrcSet([
-		{ width: 256, url: category.backgroundImage256?.url },
-		{ width: 512, url: category.backgroundImage512?.url },
-		{ width: 1024, url: category.backgroundImage?.url },
-	]);
-}
-
-function pickImage(product: FeaturedProduct | undefined) {
-	if (!product?.thumbnail?.url) return null;
-	return {
-		url: product.thumbnail.url,
-		alt: product.thumbnail.alt || product.name || "",
-		srcSet: productThumbnailSrcSet(product),
-	};
-}
-
-/**
- * Derive shop-by-category tiles from the catalog: one tile per category. Prefer the
- * category's own background image (merchandised lifestyle art); fall back to a
- * representative product thumbnail when the category has no image set.
- */
-function buildCategoryTiles(products: readonly FeaturedProduct[], max = 3): CategoryTile[] {
-	const seen = new Set<string>();
-	const tiles: CategoryTile[] = [];
-	for (const product of products) {
-		const category = product.category;
-		if (!category?.slug || seen.has(category.slug)) continue;
-		seen.add(category.slug);
-		const categoryName = category.translation?.name || category.name;
-		const background = category.backgroundImage;
-		const image = background?.url ?? product.thumbnail?.url ?? null;
-		const imageAlt = background?.alt || product.thumbnail?.alt || categoryName;
-		tiles.push({
-			title: categoryName,
-			href: `/categories/${pickTranslatedSlug(category)}`,
-			image,
-			imageSrcSet: background?.url ? categoryBackgroundSrcSet(category) : productThumbnailSrcSet(product),
-			imageAlt,
-		});
-		if (tiles.length >= max) break;
-	}
-	return tiles;
-}
-
-/** Fold-height placeholder so client-nav App Shells keep layout while URL data resolves. */
-function HomePageFallback() {
+export default function Page({ params }: { params: HomeParams }) {
 	return (
-		<div aria-hidden="true">
-			<div className="min-h-[calc(100svh-var(--chrome-offset))] bg-secondary">
-				<div className="container-content flex h-full min-h-[calc(100svh-var(--chrome-offset))] flex-col justify-end pb-16 pt-24">
-					<div className="h-3 w-24 animate-pulse rounded bg-muted" />
-					<div className="mt-4 h-10 w-2/3 max-w-xl animate-pulse rounded bg-muted" />
-					<div className="mt-3 h-4 w-1/2 max-w-md animate-pulse rounded bg-muted" />
-					<div className="mt-8 h-11 w-36 animate-pulse rounded bg-muted" />
-				</div>
-			</div>
-		</div>
+		<Suspense fallback={<HomeSkeleton />}>
+			<HomeContent params={params} />
+		</Suspense>
 	);
 }
 
-/**
- * Homepage body — awaits `params` + cached catalog/content. Wrapped by the page's
- * Suspense so Partial Prefetching can share one App Shell across locale/channel URLs.
- * Direct loads still prerender full HTML per `generateStaticParams` (Suspense resolves
- * at build time); client navigations show {@link HomePageFallback} until the cached
- * body streams in.
- */
-async function HomePageContent({ params }: { params: HomeParams }) {
+async function HomeContent({ params }: { params: HomeParams }) {
+	await connection();
 	const { locale, channel } = await params;
-	const content = await getStorefrontContent(channel, locale);
-	const { hero, featuredCollection, categories, brandStory, values, editorial } = content.surfaces.homepage;
-
-	// Source real product imagery from the same cached collection the featured
-	// section uses (deduped by "use cache" key).
-	const products = await getFeaturedProducts(
-		channel,
-		locale,
-		featuredCollection.limit,
-		featuredCollection.collectionSlug,
-	);
-	const heroProduct = products[0];
-	const heroImage = pickImage(heroProduct);
-	const editorialProduct = products.find(
-		(product) => product.slug !== heroProduct?.slug && product.thumbnail?.url,
-	);
-	const editorialFallbackImage = pickImage(editorialProduct);
-	const categoryTiles = buildCategoryTiles(products);
-
-	const currency = await resolveChannelCurrency(channel);
-	const policyValues = buildPolicyLabelValues(content.policies, {
-		currency,
-		locale: resolveLocaleFromSlug(locale).bcp47,
-	});
-	const valueColumns = values.columns.map((column) => ({
-		...column,
-		text: formatContentLabel(column.text, policyValues),
-	}));
+	const productsPath = buildStorefrontPath(locale, channel, "/products");
+	const featuredPage = await getProducts(new URLSearchParams({ featured: "1", per_page: "8" }));
+	const products = featuredPage.data.length
+		? featuredPage.data
+		: (await getProducts(new URLSearchParams({ per_page: "8", sort: "newest" }))).data;
 
 	return (
 		<>
-			{hero.backgroundImage ? (
-				// Art-directed full-bleed media → immersive overlay hero.
-				<MediaHero
-					id="homepage-hero-heading"
-					eyebrow={hero.eyebrow}
-					heading={hero.heading}
-					subheading={hero.subheading}
-					image={hero.backgroundImage}
-					align="left"
-					height="fold"
-					primaryCta={{ label: hero.primaryCtaLabel, href: "/products" }}
-				/>
-			) : (
-				// No lifestyle/hero image in the catalog → clean editorial split with a packshot.
-				<EditorialHero
-					eyebrow={hero.eyebrow}
-					heading={hero.heading}
-					subheading={hero.subheading}
-					image={heroImage?.url}
-					imageSrcSet={heroImage?.srcSet}
-					imageAlt={heroImage?.alt ?? ""}
-					primaryCta={{ label: hero.primaryCtaLabel, href: "/products" }}
-					placeholder={<PaperSignEditorialPlaceholder />}
-				/>
-			)}
+			<section className="relative overflow-hidden bg-foreground text-background">
+				<div className="container-content grid min-h-[min(74svh,48rem)] items-center gap-8 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+					<div className="relative z-10 max-w-2xl">
+						<p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-background/65">
+							Your neighbourhood provisions store
+						</p>
+						<h1 className="mt-5 max-w-xl text-balance text-display font-semibold leading-[0.98] tracking-[-0.045em]">
+							Good things for the everyday.
+						</h1>
+						<p className="mt-6 max-w-lg text-base leading-7 text-background/75 sm:text-lg">
+							Shop pantry staples, household essentials and the little things that make home feel like home.
+						</p>
+						<div className="mt-9 flex flex-wrap items-center gap-4">
+							<Link
+								href={productsPath}
+								className="rounded-button bg-background px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-background/85"
+							>
+								Shop all provisions
+							</Link>
+							<span className="text-xs uppercase tracking-[0.16em] text-background/60">
+								Simple shopping · local service
+							</span>
+						</div>
+					</div>
+					<div className="relative min-h-64 overflow-hidden rounded-card border border-background/15 bg-background/5 p-7 sm:min-h-80 lg:min-h-[25rem]">
+						<div className="absolute -right-10 -top-14 h-64 w-64 rounded-full border border-background/15" />
+						<div className="absolute -right-1 top-4 h-44 w-44 rounded-full border border-background/20" />
+						<div className="absolute bottom-0 left-0 h-1/2 w-full bg-gradient-to-t from-background/10 to-transparent" />
+						<div className="relative flex h-full min-h-64 flex-col justify-between sm:min-h-80">
+							<p className="text-xs uppercase tracking-[0.18em] text-background/65">The KNB Market edit</p>
+							<div className="max-w-sm">
+								<p className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+									Stock up. Settle in.
+								</p>
+								<p className="mt-4 max-w-xs text-sm leading-6 text-background/70">
+									Everyday picks, thoughtfully brought together for your home.
+								</p>
+							</div>
+							<div className="flex items-center justify-between border-t border-background/20 pt-4 text-xs text-background/60">
+								<span>{brandConfig.siteName}</span>
+								<span>01 / EVERYDAY</span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
 
-			{/* Cached collection — resolves with the rest of the body inside Suspense. */}
-			<FeaturedCollectionSection
-				locale={locale}
-				channel={channel}
-				heading={featuredCollection.heading}
-				collectionSlug={featuredCollection.collectionSlug}
-				limit={featuredCollection.limit}
-			/>
-
-			{categoryTiles.length >= 2 ? (
-				<CategoryTileGrid
-					eyebrow={categories.eyebrow}
-					heading={categories.heading}
-					tiles={categoryTiles}
-					columns={categoryTiles.length >= 3 ? 3 : 2}
-					imageFit="cover"
-					tone="muted"
-				/>
-			) : null}
-
-			<ImageWithText
-				heading={editorial.heading}
-				paragraphs={editorial.paragraphs}
-				image={editorial.image ?? editorialFallbackImage?.url}
-				imageSrcSet={editorial.image ? undefined : editorialFallbackImage?.srcSet}
-				imageAlt={editorial.image ? editorial.imageAlt : (editorialFallbackImage?.alt ?? "")}
-				imageFit={editorial.image ? "cover" : "contain"}
-				imagePosition={editorial.imagePosition}
-				placeholder={<PaperSignEditorialPlaceholder />}
-				cta={{ label: editorial.ctaLabel, href: "/collections" }}
-			/>
-
-			<MulticolumnSection
-				heading={values.heading}
-				columns={valueColumns}
-				columnsDesktop={values.columnsDesktop}
-				tone="muted"
-			/>
-
-			<RichTextBlock
-				heading={brandStory.heading}
-				paragraphs={brandStory.paragraphs}
-				align="center"
-				width="narrow"
-				tone="inverse"
-			/>
+			<section className="container-content py-16 sm:py-20">
+				<div className="mb-9 flex flex-wrap items-end justify-between gap-4">
+					<div>
+						<p className="text-eyebrow font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+							Selected for you
+						</p>
+						<h2 className="mt-2 text-h2 font-semibold tracking-tight text-foreground">Popular provisions</h2>
+					</div>
+					<Link
+						href={productsPath}
+						className="text-sm font-semibold text-foreground underline underline-offset-4"
+					>
+						View the full shop
+					</Link>
+				</div>
+				{products.length ? (
+					<div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
+						{products.map((product) => (
+							<KnbProductCard key={product.id} product={product} locale={locale} channel={channel} />
+						))}
+					</div>
+				) : (
+					<p className="rounded-card border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
+						Our online shelves are being stocked. Please check back soon.
+					</p>
+				)}
+			</section>
 		</>
 	);
 }
 
-/**
- * Sync page shell — `params` are URL data and must stay behind Suspense for a shared
- * instant App Shell (Next.js 16.3 Partial Prefetching).
- */
-export default function Page({ params }: { params: HomeParams }) {
+function HomeSkeleton() {
 	return (
-		<Suspense fallback={<HomePageFallback />}>
-			<HomePageContent params={params} />
-		</Suspense>
+		<div aria-hidden="true">
+			<div className="min-h-[min(74svh,48rem)] animate-pulse bg-foreground/90" />
+			<div className="container-content grid grid-cols-2 gap-4 py-16 sm:grid-cols-4">
+				{[0, 1, 2, 3].map((item) => (
+					<div key={item} className="aspect-[4/3] rounded-card bg-secondary" />
+				))}
+			</div>
+		</div>
 	);
 }

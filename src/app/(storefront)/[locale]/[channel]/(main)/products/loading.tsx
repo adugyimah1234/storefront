@@ -1,5 +1,5 @@
-import { templates } from "@/config/templates";
+import { KnbStorefrontLoading } from "@/ui/components/knb-store/loading";
 
 export default function Loading() {
-	return <templates.plp.Skeleton />;
+	return <KnbStorefrontLoading />;
 }

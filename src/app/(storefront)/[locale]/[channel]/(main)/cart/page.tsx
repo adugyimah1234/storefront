@@ -1,186 +1,183 @@
 import { Suspense } from "react";
-import { getTranslations } from "next-intl/server";
-import Image from "next/image";
+import Link from "next/link";
 import { type Metadata } from "next";
-import { deleteCartLine } from "@/app/actions";
-import { CheckoutLink } from "./checkout-link";
-import { DeleteLineButton } from "./delete-line-button";
-import { defaultStorefrontContent } from "@/lib/content/defaults";
-import { getStorefrontContent } from "@/lib/content/server";
-import * as Checkout from "@/lib/checkout";
-import { formatMoney, getHrefForVariant } from "@/lib/utils";
-import { buildBrowsePageMetadata } from "@/lib/seo";
-import { resolveLocaleFromSlug } from "@/config/locale";
-import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
-import { buttonClassName } from "@/ui/components/ui/button";
-import { variantDisplayName } from "@/lib/variant-name";
+import { applyCartCoupon, removeCartCoupon, removeCartItem, updateCartItem } from "@/app/knb-actions";
+import { formatKnbMoney } from "@/lib/knb-format";
+import { currentKnbCart } from "@/lib/knb-cart-server";
+import { buildStorefrontPath } from "@/lib/storefront-path";
 
-export async function generateMetadata(props: {
-	params: Promise<{ locale: string; channel: string }>;
-}): Promise<Metadata> {
-	const params = await props.params;
-	const [{ surfaces }, t] = await Promise.all([
-		getStorefrontContent(params.channel, params.locale),
-		getTranslations({ locale: params.locale, namespace: "cart.page" }),
-	]);
+export const metadata: Metadata = {
+	title: "Your cart",
+	description: "Review your KNB Market shopping cart.",
+};
 
-	return buildBrowsePageMetadata({
-		title: t("title"),
-		description: surfaces.cart.empty.body ?? defaultStorefrontContent.surfaces.cart.empty.body,
-		locale: params.locale,
-		channel: params.channel,
-		pathSuffix: "/cart",
-	});
-}
-
-export default function Page(props: { params: Promise<{ locale: string; channel: string }> }) {
+export default function CartPage(props: { params: Promise<{ locale: string; channel: string }> }) {
 	return (
-		<section className="container-content py-8">
-			<Suspense fallback={<CartSkeleton />}>
-				<CartContent params={props.params} />
-			</Suspense>
-		</section>
+		<Suspense
+			fallback={
+				<div className="container-content py-16">
+					<div className="h-80 animate-pulse rounded-card bg-secondary" />
+				</div>
+			}
+		>
+			<CartContent params={props.params} />
+		</Suspense>
 	);
 }
 
-async function CartContent({
-	params: paramsPromise,
-}: {
-	params: Promise<{ locale: string; channel: string }>;
-}) {
-	const params = await paramsPromise;
-	const [{ surfaces }, checkoutId, t] = await Promise.all([
-		getStorefrontContent(params.channel, params.locale),
-		Checkout.getIdFromCookies(params.channel),
-		getTranslations({ locale: params.locale, namespace: "cart.page" }),
-	]);
-	const cart = surfaces.cart;
-	const intlLocale = resolveLocaleFromSlug(params.locale).bcp47;
-	const checkout = checkoutId ? await Checkout.find(checkoutId, params.locale) : null;
-
-	if (!checkout || checkout.lines.length < 1) {
-		return (
-			<div className="mt-12">
-				<h1 className="text-balance text-h1 text-foreground">{t("title")}</h1>
-				<p className="my-12 text-sm text-muted-foreground">{cart.empty.body}</p>
-				<LinkWithChannel href="/products" className={buttonClassName({ className: "max-w-full sm:px-16" })}>
-					{cart.empty.ctaLabel}
-				</LinkWithChannel>
-			</div>
-		);
-	}
+async function CartContent({ params }: { params: Promise<{ locale: string; channel: string }> }) {
+	const [{ locale, channel }, { cart, expired }] = await Promise.all([params, currentKnbCart()]);
+	const productsPath = buildStorefrontPath(locale, channel, "/products");
 
 	return (
-		<>
-			<h1 className="mt-8 text-balance text-h1 text-foreground">{t("title")}</h1>
-			<form className="mt-12">
-				<ul
-					data-testid="CartProductList"
-					role="list"
-					className="divide-y divide-border border-b border-t border-border"
-				>
-					{checkout.lines.map((item) => {
-						const variantName = variantDisplayName(item.variant);
-						return (
-							<li key={item.id} className="flex py-4">
-								<div className="aspect-square h-24 w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:h-32 sm:w-32">
-									{item.variant?.product?.thumbnail?.url && (
-										<Image
-											src={item.variant.product.thumbnail.url}
-											alt={item.variant.product.thumbnail.alt ?? item.variant.product.name}
-											width={200}
-											height={200}
-											className="h-full w-full object-contain object-center"
-										/>
-									)}
+		<div className="container-content py-10 sm:py-14">
+			<p className="text-eyebrow font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+				Your selection
+			</p>
+			<h1 className="mt-2 text-h1 font-semibold tracking-tight text-foreground">Shopping cart</h1>
+			{!cart || cart.items.length === 0 ? (
+				<div className="mt-10 rounded-card border border-border bg-secondary/60 px-6 py-14 text-center">
+					<h2 className="text-xl font-semibold text-foreground">
+						{expired ? "Your cart has expired" : "Your cart is empty"}
+					</h2>
+					<p className="mt-2 text-sm text-muted-foreground">
+						{expired
+							? "Start a fresh cart with the provisions you need."
+							: "Find something for your home in our shop."}
+					</p>
+					<Link
+						href={productsPath}
+						className="mt-6 inline-block rounded-button bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground"
+					>
+						Browse provisions
+					</Link>
+				</div>
+			) : (
+				<div className="mt-9 grid gap-10 lg:grid-cols-[1fr_21rem] lg:gap-16">
+					<ul className="divide-y divide-border border-y border-border">
+						{cart.items.map((item) => (
+							<li key={item.key} className="grid gap-4 py-6 sm:grid-cols-[1fr_auto] sm:items-center">
+								<div>
+									<Link
+										href={buildStorefrontPath(locale, channel, `/products/${item.product_id}`)}
+										className="font-semibold text-foreground hover:underline"
+									>
+										{item.name}
+									</Link>
+									<p className="mt-1 text-sm text-muted-foreground">
+										{formatKnbMoney(item.unit_price, cart.currency)} each
+									</p>
 								</div>
-								<div className="relative flex min-w-0 flex-1 flex-col justify-between p-4 py-2">
-									<div className="flex justify-between justify-items-start gap-4">
-										<div className="min-w-0">
-											<LinkWithChannel
-												href={getHrefForVariant({
-													productSlug: item.variant.product.slug,
-													variantId: item.variant.id,
-												})}
-											>
-												<h2 className="font-medium text-foreground [overflow-wrap:anywhere]">
-													{item.variant?.product?.name}
-												</h2>
-											</LinkWithChannel>
-											<p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-												{item.variant?.product?.category?.name}
-											</p>
-											{variantName && (
-												<p className="mt-1 line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-													{t("variant", { name: variantName })}
-												</p>
-											)}
-										</div>
-										<p className="shrink-0 whitespace-nowrap text-right font-semibold text-foreground">
-											{formatMoney(item.totalPrice.gross.amount, item.totalPrice.gross.currency, intlLocale)}
-										</p>
-									</div>
-									<div className="flex justify-between">
-										<div className="text-sm font-bold">{t("quantity", { count: item.quantity })}</div>
-										<DeleteLineButton deleteLine={deleteCartLine.bind(null, checkoutId, item.id)} />
-									</div>
+								<div className="flex flex-wrap items-center gap-3">
+									<form action={updateCartItem} className="flex items-center gap-2">
+										<input type="hidden" name="item_id" value={item.key} />
+										<label htmlFor={`quantity-${item.key}`} className="sr-only">
+											Quantity
+										</label>
+										<input
+											id={`quantity-${item.key}`}
+											name="quantity"
+											type="number"
+											min="0.001"
+											step="0.001"
+											defaultValue={Number(item.quantity)}
+											className="h-10 w-24 rounded-md border border-input bg-background px-2 text-sm"
+										/>
+										<button className="h-10 rounded-button border border-border px-3 text-xs font-semibold hover:bg-secondary">
+											Update
+										</button>
+									</form>
+									<form action={removeCartItem}>
+										<input type="hidden" name="item_id" value={item.key} />
+										<button className="h-10 px-2 text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground">
+											Remove
+										</button>
+									</form>
+									<p className="w-full text-right text-sm font-semibold tabular-nums sm:w-auto">
+										{formatKnbMoney(item.line_total, cart.currency)}
+									</p>
 								</div>
 							</li>
-						);
-					})}
-				</ul>
+						))}
+					</ul>
 
-				<div className="mt-12">
-					<div className="rounded-md border bg-muted px-4 py-2">
-						<div className="flex items-center justify-between gap-2 py-2">
-							<div>
-								<p className="font-semibold text-foreground">{t("yourTotal")}</p>
-								<p className="mt-1 text-sm text-muted-foreground">{t("shippingNote")}</p>
+					<aside className="h-fit rounded-card border border-border bg-secondary/60 p-5">
+						<h2 className="text-lg font-semibold text-foreground">Order summary</h2>
+						<dl className="mt-5 space-y-3 text-sm">
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Subtotal</dt>
+								<dd className="font-medium tabular-nums">
+									{formatKnbMoney(cart.totals.subtotal, cart.currency)}
+								</dd>
 							</div>
-							<div className="font-medium text-foreground">
-								{formatMoney(
-									checkout.totalPrice.gross.amount,
-									checkout.totalPrice.gross.currency,
-									intlLocale,
-								)}
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Estimated tax</dt>
+								<dd className="font-medium tabular-nums">
+									{formatKnbMoney(cart.totals.tax_total, cart.currency)}
+								</dd>
 							</div>
-						</div>
-					</div>
-					<div className="mt-10 text-center">
-						<CheckoutLink
-							checkoutId={checkoutId}
-							disabled={!checkout.lines.length}
-							className="w-full sm:w-1/3"
-							label={t("checkout")}
-							browseLocale={params.locale}
-						/>
-					</div>
+							{Number(cart.totals.discount_total) > 0 ? (
+								<div className="flex justify-between gap-4">
+									<dt className="text-muted-foreground">Discount</dt>
+									<dd className="font-medium tabular-nums">
+										−{formatKnbMoney(cart.totals.discount_total, cart.currency)}
+									</dd>
+								</div>
+							) : null}
+							<div className="flex justify-between gap-4">
+								<dt className="text-muted-foreground">Delivery</dt>
+								<dd className="font-medium tabular-nums">
+									{formatKnbMoney(cart.totals.shipping_total, cart.currency)}
+								</dd>
+							</div>
+							<div className="flex justify-between gap-4 border-t border-border pt-4 text-base">
+								<dt className="font-semibold">Total</dt>
+								<dd className="font-semibold tabular-nums">
+									{formatKnbMoney(cart.totals.total, cart.currency)}
+								</dd>
+							</div>
+						</dl>
+						{cart.coupons[0] ? (
+							<form
+								action={removeCartCoupon}
+								className="mt-5 flex items-center justify-between border-t border-border pt-4 text-sm"
+							>
+								<p className="text-muted-foreground">
+									Coupon <span className="font-semibold text-foreground">{cart.coupons[0].code}</span>
+								</p>
+								<button className="text-xs font-medium underline underline-offset-4">Remove</button>
+							</form>
+						) : (
+							<form action={applyCartCoupon} className="mt-5 flex gap-2 border-t border-border pt-4">
+								<label htmlFor="coupon-code" className="sr-only">
+									Coupon code
+								</label>
+								<input
+									id="coupon-code"
+									name="code"
+									placeholder="Coupon code"
+									className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+								/>
+								<button className="h-10 rounded-button border border-border px-3 text-xs font-semibold hover:bg-background">
+									Apply
+								</button>
+							</form>
+						)}
+						<Link
+							href="/checkout"
+							className="mt-6 block rounded-button bg-primary px-5 py-3.5 text-center text-sm font-semibold text-primary-foreground transition hover:opacity-85"
+						>
+							Continue to checkout
+						</Link>
+						<Link
+							href={productsPath}
+							className="mt-4 block text-center text-xs font-medium text-muted-foreground underline underline-offset-4"
+						>
+							Continue shopping
+						</Link>
+					</aside>
 				</div>
-			</form>
-		</>
-	);
-}
-
-function CartSkeleton() {
-	return (
-		<div className="mt-12 animate-pulse">
-			<div className="divide-y divide-border border-b border-t border-border">
-				{[1, 2].map((i) => (
-					<div key={i} className="flex py-4">
-						<div className="h-24 w-24 rounded-md bg-muted sm:h-32 sm:w-32" />
-						<div className="flex-1 p-4 py-2">
-							<div className="h-5 w-48 rounded bg-muted" />
-							<div className="mt-2 h-4 w-32 rounded bg-muted" />
-						</div>
-					</div>
-				))}
-			</div>
-			<div className="mt-12">
-				<div className="h-20 rounded-md bg-muted" />
-				<div className="mt-10 flex justify-center">
-					<div className="h-12 w-48 rounded-md bg-muted" />
-				</div>
-			</div>
+			)}
 		</div>
 	);
 }

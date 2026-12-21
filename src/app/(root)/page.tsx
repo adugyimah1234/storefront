@@ -20,7 +20,7 @@ export default function RootPage() {
 				<h1 className="mb-4 text-balance text-h1 text-foreground">Channel Not Configured</h1>
 				<p className="mb-6 text-muted-foreground">
 					Set the <code className="rounded bg-muted px-2 py-1">NEXT_PUBLIC_DEFAULT_CHANNEL</code> environment
-					variable to your Saleor channel slug.
+					variable to your storefront route slug.
 				</p>
 				<div className="rounded-lg bg-muted p-4 text-left">
 					<p className="mb-2 text-sm font-medium text-foreground">In your .env.local file:</p>

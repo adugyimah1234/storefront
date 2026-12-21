@@ -15,28 +15,28 @@
 
 export const brandConfig = {
 	/** Site name used in titles, metadata, and headers */
-	siteName: "Saleor Store",
+	siteName: "KNB Market",
 
 	/** Legal entity name for copyright notices */
-	copyrightHolder: "Saleor Store",
+	copyrightHolder: "KNB Market",
 
 	/** Organization name for structured data (JSON-LD) */
-	organizationName: "Saleor Store",
+	organizationName: "KNB Market",
 
 	/** Default brand name for products without a brand */
-	defaultBrand: "Saleor Store",
+	defaultBrand: "KNB Market",
 
 	/** Tagline/description for the store */
-	tagline: "Discover our collection.",
+	tagline: "Everyday provisions, ready for your table.",
 
 	/** Homepage meta description */
-	description: "Shop our collection.",
+	description: "Shop everyday groceries and household provisions from KNB Market.",
 
 	/** Logo aria-label for accessibility */
 	logoAriaLabel: "Store",
 
 	/** Title template - %s will be replaced with page title */
-	titleTemplate: "%s | Saleor Store",
+	titleTemplate: "%s | KNB Market",
 
 	/** Social media handles */
 	social: {

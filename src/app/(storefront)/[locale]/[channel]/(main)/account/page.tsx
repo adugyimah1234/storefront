@@ -1,21 +1,11 @@
-import { Suspense } from "react";
-import { AccountOverviewWelcome } from "@/ui/components/account/account-overview-welcome";
-import { AccountOverviewDefaultAddress } from "@/ui/components/account/account-overview-default-address";
-import { RecentOrdersSection } from "@/ui/components/account/recent-orders-section";
-import { RecentOrdersSectionSkeleton } from "@/ui/components/account/account-skeleton";
+import { redirect } from "next/navigation";
+import { buildStorefrontPath } from "@/lib/storefront-path";
 
-export default async function AccountOverviewPage({ params }: { params: Promise<{ locale: string }> }) {
-	const { locale } = await params;
-
-	return (
-		<div className="space-y-8">
-			<AccountOverviewWelcome />
-
-			<Suspense fallback={<RecentOrdersSectionSkeleton />}>
-				<RecentOrdersSection localeSlug={locale} />
-			</Suspense>
-
-			<AccountOverviewDefaultAddress />
-		</div>
-	);
+export default async function AccountRedirect({
+	params,
+}: {
+	params: Promise<{ locale: string; channel: string }>;
+}) {
+	const { locale, channel } = await params;
+	redirect(buildStorefrontPath(locale, channel, "/products"));
 }
