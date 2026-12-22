@@ -1,8 +1,8 @@
 # KNB Market storefront
 
 KNB Market is a Next.js storefront for the Laravel POS and retail backend in `../knb/backend`.
-The shopper-facing catalogue, cart, checkout, payment handoff, and order-status pages use the
-Laravel API; Saleor credentials are not used by those flows. The UI is built on the Saleor Paper
+The shopper-facing catalogue, cart, checkout, payment handoff, customer accounts, and order-status
+pages use the Laravel API; Saleor credentials are not used by those flows. The UI is built on the Saleor Paper
 template, whose upstream architecture and licence files are retained.
 
 ## Local setup
@@ -35,6 +35,12 @@ template, whose upstream architecture and licence files are retained.
   public catalogue. Requests include the server-only `X-Marketplace-Key`.
 - `GET /api/store/v1/cart` creates a cart. Next.js stores its token in an HttpOnly cookie and
   uses `X-Cart-Token` for add/update/remove item, coupon, address, and delivery-rate requests.
+- `POST /api/store/v1/customer/register` and `/customer/login` create customer-only Sanctum
+  sessions. The storefront keeps the session token in an HttpOnly cookie, separate from staff
+  sign-in. Signed-in customers can view their profile and marketplace order history; guest
+  checkout remains available.
+- Authenticated checkout links new purchases to the signed-in customer. Existing guest purchases
+  are not automatically claimed by matching an email address.
 - `POST /api/store/v1/checkout` creates a pending sale. Next.js then calls
   `GET /api/marketplace/payment-provider` to show the enabled default provider and its fee
   disclosure, then calls `POST /api/marketplace/orders/{trackingToken}/payment` and redirects
@@ -66,11 +72,13 @@ official API details.
 
 ## Current storefront scope
 
-The public shopping path is guest checkout. The backend's existing login endpoint authenticates
-staff and must not be used as customer authentication. Product listing, detail, search, cart,
-delivery selection, checkout, payment handoff, and order tracking use Laravel. Category URLs
-filter the Laravel catalogue; legacy Saleor collection URLs return to the catalogue.
+Product listing, detail, search, cart, delivery selection, checkout, payment handoff, and order
+tracking use Laravel. Customers can create an account, sign in, and view orders placed while signed
+in; guest checkout is also supported. The backend's `/api/auth/login` endpoint authenticates staff
+and must not be used as customer authentication. Category URLs filter the Laravel catalogue;
+legacy Saleor collection URLs return to the catalogue.
 
-The original template includes additional Saleor-oriented account, content, and administration
-surfaces that are not part of the KNB shopper flow. Avoid configuring or exposing those surfaces
-as KNB features until equivalent customer-facing Laravel APIs are implemented.
+Saved address management, email verification, and password recovery are not yet part of the
+customer account flow. Other template-provided Saleor account, content, and administration
+surfaces are not part of the KNB shopper experience; do not expose them as KNB features until
+equivalent customer-facing Laravel APIs are implemented.

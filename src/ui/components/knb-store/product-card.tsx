@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PackageOpen, ShoppingCart } from "lucide-react";
 import { addToCart } from "@/app/knb-actions";
 import type { KnbProduct } from "@/lib/knb-api";
 import { formatKnbMoney } from "@/lib/knb-format";
@@ -21,7 +22,7 @@ export function KnbProductCard({
 		<article className="group flex h-full flex-col">
 			<Link
 				href={href}
-				className="relative mb-4 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-card border border-border bg-secondary p-5"
+				className="relative mb-3 flex aspect-[4/4] items-center justify-center overflow-hidden rounded-card border border-border bg-secondary p-4 transition-colors group-hover:border-primary/40"
 			>
 				{image ? (
 					// eslint-disable-next-line @next/next/no-img-element
@@ -32,11 +33,19 @@ export function KnbProductCard({
 						className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
 					/>
 				) : (
-					<span className="text-center text-sm font-medium text-muted-foreground">{product.name}</span>
+					<div className="flex h-full w-full flex-col items-center justify-center rounded-sm bg-background px-3 text-center">
+						<div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+							<PackageOpen className="h-7 w-7" />
+						</div>
+						<span className="mt-3 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+							{product.category?.name ?? "Marketplace find"}
+						</span>
+						<span className="mt-1 line-clamp-2 text-sm font-semibold text-foreground">{product.name}</span>
+					</div>
 				)}
 				{product.is_featured ? (
-					<span className="absolute left-3 top-3 rounded-sm bg-background px-2 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-foreground">
-						Popular
+					<span className="absolute left-2 top-2 rounded-sm bg-primary px-2 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] text-primary-foreground">
+						Featured
 					</span>
 				) : null}
 			</Link>
@@ -45,25 +54,31 @@ export function KnbProductCard({
 					{product.category.name}
 				</p>
 			) : null}
-			<Link href={href} className="mt-1 text-base font-semibold leading-snug text-foreground hover:underline">
+			<Link
+				href={href}
+				className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-foreground hover:text-primary"
+			>
 				{product.name}
 			</Link>
-			<p className="mt-1 text-sm text-muted-foreground">
+			<p className="mt-2 text-base font-bold text-primary">
 				{formatKnbMoney(product.price, product.currency)}
-				{product.unit ? <span> / {product.unit}</span> : null}
+				{product.unit ? (
+					<span className="text-xs font-normal text-muted-foreground"> / {product.unit}</span>
+				) : null}
 			</p>
 			<div className="mt-auto flex items-center justify-between gap-3 pt-4">
-				<span className={`text-xs ${stock > 0 ? "text-muted-foreground" : "text-destructive"}`}>
-					{stock > 0 ? "In stock" : "Out of stock"}
+				<span className={`text-[0.65rem] ${stock > 0 ? "text-success" : "text-destructive"}`}>
+					{stock > 0 ? "● In stock" : "Out of stock"}
 				</span>
 				{stock > 0 ? (
 					<form action={addToCart}>
 						<input type="hidden" name="product_id" value={product.id} />
 						<button
 							type="submit"
-							className="rounded-button bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:opacity-85"
+							className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card transition-transform hover:scale-105"
+							aria-label={`Add ${product.name} to cart`}
 						>
-							Add
+							<ShoppingCart className="h-4 w-4" />
 						</button>
 					</form>
 				) : null}

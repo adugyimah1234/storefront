@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { placeStoreOrder, prepareDelivery } from "@/app/knb-actions";
 import { formatKnbMoney } from "@/lib/knb-format";
+import type { StorefrontCustomer } from "@/lib/storefront-customer";
 
-export function KnbCheckoutForm() {
+export function KnbCheckoutForm({ customer }: { customer?: StorefrontCustomer | null }) {
 	const [delivery, prepareAction, preparing] = useActionState(prepareDelivery, {});
 	const [payment, placeOrderAction, placing] = useActionState(placeStoreOrder, {});
 	const rates = delivery.rates ?? [];
@@ -117,6 +118,7 @@ export function KnbCheckoutForm() {
 								autoComplete="name"
 								required
 								maxLength={255}
+								defaultValue={customer?.name}
 								className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 font-normal"
 							/>
 						</label>
@@ -128,6 +130,7 @@ export function KnbCheckoutForm() {
 								autoComplete="email"
 								required
 								maxLength={255}
+								defaultValue={customer?.email}
 								className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 font-normal"
 							/>
 						</label>
@@ -139,6 +142,7 @@ export function KnbCheckoutForm() {
 								autoComplete="tel"
 								required
 								maxLength={32}
+								defaultValue={customer?.phone ?? ""}
 								className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 font-normal"
 							/>
 						</label>

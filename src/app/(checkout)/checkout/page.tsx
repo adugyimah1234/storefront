@@ -5,6 +5,7 @@ import { formatPageTitle } from "@/config/brand";
 import { KnbCheckoutForm } from "@/checkout/knb-checkout-form";
 import { formatKnbMoney } from "@/lib/knb-format";
 import { currentKnbCart } from "@/lib/knb-cart-server";
+import { getStorefrontCustomerProfile } from "@/lib/storefront-customer";
 
 export const prefetch = "force-disabled";
 
@@ -28,7 +29,7 @@ export default function CheckoutPage() {
 }
 
 async function CheckoutContent() {
-	const { cart, expired } = await currentKnbCart();
+	const [{ cart, expired }, customer] = await Promise.all([currentKnbCart(), getStorefrontCustomerProfile()]);
 	if (!cart || cart.items.length === 0) {
 		if (!expired) redirect("/");
 		return (
@@ -52,7 +53,7 @@ async function CheckoutContent() {
 			<h1 className="mt-2 text-h1 font-semibold tracking-tight text-foreground">Delivery details</h1>
 			<div className="mt-9 grid gap-10 lg:grid-cols-[1fr_21rem] lg:gap-16">
 				<section className="max-w-2xl">
-					<KnbCheckoutForm />
+					<KnbCheckoutForm customer={customer} />
 				</section>
 				<aside className="h-fit rounded-card border border-border bg-secondary/60 p-5">
 					<h2 className="text-lg font-semibold text-foreground">Your order</h2>

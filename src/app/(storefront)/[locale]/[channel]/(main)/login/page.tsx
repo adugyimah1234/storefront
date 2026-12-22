@@ -1,11 +1,28 @@
-import { redirect } from "next/navigation";
-import { buildStorefrontPath } from "@/lib/storefront-path";
+import { Suspense } from "react";
+import { CustomerAuthForm } from "@/ui/components/knb-store/customer-auth-form";
 
-export default async function LoginRedirect({
-	params,
-}: {
-	params: Promise<{ locale: string; channel: string }>;
-}) {
+export const metadata = {
+	title: "Sign in",
+	description: "Sign in to review your KNB Market orders and account.",
+};
+
+export default function LoginPage({ params }: { params: Promise<{ locale: string; channel: string }> }) {
+	return (
+		<Suspense fallback={<AuthPageFallback />}>
+			<LoginContent params={params} />
+		</Suspense>
+	);
+}
+
+async function LoginContent({ params }: { params: Promise<{ locale: string; channel: string }> }) {
 	const { locale, channel } = await params;
-	redirect(buildStorefrontPath(locale, channel, "/products"));
+	return <CustomerAuthForm mode="login" locale={locale} channel={channel} />;
+}
+
+function AuthPageFallback() {
+	return (
+		<div aria-hidden="true" className="container-content grid min-h-[70svh] items-center py-10">
+			<div className="ml-auto h-[28rem] w-full max-w-lg animate-pulse rounded-card bg-secondary" />
+		</div>
+	);
 }

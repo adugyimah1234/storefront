@@ -216,6 +216,8 @@ export async function placeStoreOrder(
 		}
 
 		const headers = cartHeaders(token);
+		const customerToken = (await cookies()).get("knb_customer_session")?.value;
+		if (customerToken) headers.Authorization = `Bearer ${customerToken}`;
 		const [zoneRateValue, encodedMethodCode = ""] = String(formData.get("delivery_rate") ?? "").split(":", 2);
 		const zoneRateId = Number(zoneRateValue);
 		const methodCode = decodeURIComponent(encodedMethodCode);
